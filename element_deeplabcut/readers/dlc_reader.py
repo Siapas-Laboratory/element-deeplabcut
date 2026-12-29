@@ -275,7 +275,7 @@ def writable_project_view(project_path, dlc_config):
         yield save_yaml(
             tmp, {**dlc_config, "project_path": tmp.as_posix()}, filename="config"
         )
-        
+
 def do_pose_estimation(
     key: dict,
     video_filepaths: list,
@@ -384,9 +384,6 @@ def do_pose_estimation(
     # ---- Write config files ----
     # To output dir: Important for loading/parsing output in datajoint
     _ = save_yaml(Path(output_dir), dlc_config)
-    # To project dir: Required by DLC to run the analyze_videos
-    if dlc_project_path != output_dir:
-        config_filepath = save_yaml(dlc_project_path, dlc_config)
 
     engine = dlc_config.get("engine", "tensorflow")
     if (
