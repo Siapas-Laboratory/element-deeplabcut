@@ -262,7 +262,20 @@ def save_yaml(
     write_config(output_filepath, config_dict)
     return str(output_filepath)
 
+import tempfile
+from contextlib import contextmanager
 
+@contextmanager
+def writable_project_view(project_path, dlc_config):
+    with tempfile.TemporaryDirectory(prefix="dlc_project_") as tmp:
+        tmp = Path(tmp).resolve()
+        for item in Path(project_path).resolve().iterdir():
+            if item.is_dir():
+                (tmp / item.name).symlink_to(item, target_is_directory=True)
+        yield save_yaml(
+            tmp, {**dlc_config, "project_path": tmp.as_posix()}, filename="config"
+        )
+        
 def do_pose_estimation(
     key: dict,
     video_filepaths: list,
@@ -399,23 +412,24 @@ def do_pose_estimation(
             )
     else:
         # ---- Trigger DLC prediction job ----
-        analyze_videos(
-            config=config_filepath,
-            videos=video_filepaths,
-            shuffle=dlc_model["shuffle"],
-            trainingsetindex=dlc_model["trainingsetindex"],
-            destfolder=output_dir,
-            modelprefix=dlc_model["model_prefix"],
-            videotype=videotype,
-            gputouse=gputouse,
-            save_as_csv=save_as_csv,
-            batchsize=batchsize,
-            cropping=cropping,
-            TFGPUinference=TFGPUinference,
-            dynamic=dynamic,
-            robust_nframes=robust_nframes,
-            allow_growth=allow_growth,
-            use_shelve=use_shelve,
-            **torch_kwargs
-        )
+        with writable_project_view(dlc_project_path, dlc_config) as config_filepath:
+            analyze_videos(
+                config=config_filepath,
+                videos=video_filepaths,
+                shuffle=dlc_model["shuffle"],
+                trainingsetindex=dlc_model["trainingsetindex"],
+                destfolder=output_dir,
+                modelprefix=dlc_model["model_prefix"],
+                videotype=videotype,
+                gputouse=gputouse,
+                save_as_csv=save_as_csv,
+                batchsize=batchsize,
+                cropping=cropping,
+                TFGPUinference=TFGPUinference,
+                dynamic=dynamic,
+                robust_nframes=robust_nframes,
+                allow_growth=allow_growth,
+                use_shelve=use_shelve,
+                **torch_kwargs
+            )
 
