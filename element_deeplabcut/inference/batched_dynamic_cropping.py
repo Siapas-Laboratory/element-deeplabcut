@@ -155,6 +155,15 @@ def run_batch_dynamic_cropping(
     nbp = len(loader.model_cfg["metadata"]["bodyparts"])
     model, snapshot = _get_model(loader, snapshotindex=snapshotindex, device=device)
 
+    dlc_scorer = loader.scorer(snapshot)
+    if destfolder is None:
+        output_path = video_path.parent
+    else:
+        output_path = Path(destfolder)
+    output_prefix = video_path.stem + dlc_scorer
+    if (output_path/f'{output_prefix}.h5').exists():
+        print(f"video '{video_path}' already analyzed!")
+        return []
 
     cap = cv.VideoCapture(video_path.as_posix())
     fps = cap.get(cv.CAP_PROP_FPS)
@@ -177,6 +186,7 @@ def run_batch_dynamic_cropping(
     print(f"max. # allowable low conf est.={low_conf_n_thresh}/{nbp}")
 
     start_time = time.time()
+
     try:
         with tqdm(total=n_window) as pbar:
             current_crop = init_crops((H,W), crop_size)
@@ -274,13 +284,6 @@ def run_batch_dynamic_cropping(
     finally:
         cap.release()
     stop_time = time.time()
-
-    dlc_scorer = loader.scorer(snapshot)
-    if destfolder is None:
-        output_path = video_path.parent
-    else:
-        output_path = Path(destfolder)
-    output_prefix = video_path.stem + dlc_scorer
     
     create_df_from_prediction(
         predictions=results,
