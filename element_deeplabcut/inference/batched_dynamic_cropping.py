@@ -154,6 +154,12 @@ def run_batch_dynamic_cropping(
     _check_model_compatibility(loader)
     nbp = len(loader.model_cfg["metadata"]["bodyparts"])
     model, snapshot = _get_model(loader, snapshotindex=snapshotindex, device=device)
+    normalize = loader.model_cfg["data"]["inference"].get("normalize_images", False)
+    mean = torch.tensor([0.485, 0.456, 0.406], device=device).view(1, 3, 1, 1)
+    std = torch.tensor([0.229, 0.224, 0.225], device=device).view(1, 3, 1, 1)
+
+    def prep(x):
+        return (x / 255 - mean) / std if normalize else x
 
     dlc_scorer = loader.scorer(snapshot)
     if destfolder is None:
@@ -223,7 +229,7 @@ def run_batch_dynamic_cropping(
                 # Inference (cropped)
                 # -----------------
                 with torch.inference_mode():
-                    raw_pred = model.get_predictions(model(crop_inp))
+                    raw_pred = model.get_predictions(model(prep(crop_inp)))
 
                 kpts_np = extract_keypoints(raw_pred).cpu().numpy()  # (B, K, 3)
                 x1, y1, x2, y2 = current_crop
@@ -259,7 +265,7 @@ def run_batch_dynamic_cropping(
                     del full_cpu
 
                     with torch.inference_mode():
-                        raw_pred_full = model.get_predictions(model(full_inp))
+                        raw_pred_full = model.get_predictions(model(prep(full_inp)))
 
                     kpts_np[fallback] = extract_keypoints(raw_pred_full).cpu().numpy()
 
